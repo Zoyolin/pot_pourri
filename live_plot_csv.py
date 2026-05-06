@@ -6,6 +6,7 @@ import csv
 import time
 import subprocess
 import os
+import re
 ##
 # 1) print a serie of PINT / PFLOAT ending with a PEND in c cprogram.
 # launch this command to filter the serial output in a tmp file with csv format
@@ -25,16 +26,25 @@ def live_filter(nb_y, log_in, backlog, log_out):
             " rg --line-buffered -e \"^((,.+,([\\d\\.]+|0x[\\dabcdef]+),){" + str(nb_y) + "})\" "
             f" 1>{log_out} "
     )
+    print("please, run this command separately:")
     print(line)
-    # filter_proc = subprocess.Popen(line)
-    # yield
-    # filter_proc.wait()
 
+def dead_filter(nb_y, log_in, backlog, log_out):
+    singleshotline = r"^(,.+,([\d\.]+|0x[\dabcdef]+),){" + str(nb_y) + "}"
+    # print(singleshotline)
+    singleshot = re.compile(singleshotline)
+    with open(log_in, "r", encoding="utf-8") as inf:
+        with open(log_out, "w", encoding="utf-16 LE") as ouf:
+            for line in inf:
+                print(line)
+                if singleshot.match(line):
+                    ouf.write(line)
 
 def init_csv():
     reader = csv.reader(FILE_POINTER)
     for row in reader:
         print(row)
+        row[0] = ''
         for i, col in enumerate(row):
             if col and i-1 not in indexes:
                 ys.append([])
@@ -44,6 +54,35 @@ def init_csv():
         line, = ax.plot([], [])
         lines.append(line)
     print(indexes)
+
+def init_csvre():
+    row = []
+    FILE_POINTER.seek(0)
+    for line in FILE_POINTER:
+        if CSVRE.match(line):
+            row = line.strip().split(",")
+            break
+    
+    for i, col in enumerate(row):
+        if col and i-1 not in indexes:
+            ys.append([])
+            indexes.append(i)
+
+    for col in ys:
+        line, = ax.plot([], [])
+        lines.append(line)
+    return indexes
+
+# def init_csvre():
+#     row = []
+#     while not row:
+#         for line in FILE_POINTER.readline():
+#             if CSVRE.match(line):
+#                 row = line.split(",")
+#         if not row:
+#             cur = FILE_POINTER.seek(0, os.SEEK_CUR)
+#             FILE_POINTER.seek(cur +1)
+            
 
 def update_csv():
     reader = csv.reader(FILE_POINTER)
@@ -55,7 +94,25 @@ def update_csv():
                 else:    
                     ys[enum].append(np.float64(row[index+1]))
         else:
-            print(f"invalid row {row}")
+            pass
+            # print(f"invalid row {row}")
+
+def update_csvre():
+    text = FILE_POINTER.read()
+    for line in text.splitlines():
+        if not CSVRE.match(line):
+            continue
+
+        row = line.split(",")
+        if(len(row) == len(indexes)*3+1):
+            for enum, index in enumerate(indexes):
+                if row[index+1][:2] == "0x" or row[index+1][:2] == "0X":
+                    ys[enum].append(np.float64(int(row[index+1], 16)))
+                else:    
+                    ys[enum].append(np.float64(row[index+1]))
+        else:
+            pass
+            # print(f"invalid row {row}")
 
 
 def init_graph():
@@ -67,7 +124,7 @@ def init_graph():
     return lines
 
 def animate_graph(i):
-    update_csv()
+    update_csvre()
     i = len(ys[0])
     imin = max(0, i - WINDOW_SIZE)
     x = np.arange(min(i, WINDOW_SIZE))
@@ -81,23 +138,34 @@ def animate_graph(i):
 
 # cmd line args:
 WINDOW_SIZE = 100000
-buf_name = "/tmp/lp.csv"
+# serial_name = "C:\\Users\\MARTIN~1\\Documents\\PROJECTS\\charger\\gits\\sbc\\TermIO.log"
+buf_name = "C:\\Users\\MARTIN~1\\Documents\\PROJECTS\\charger\\gits\\sbc\\TermIO.log"
+# buf_name = "C:\\Users\\MARTIN~1\\Documents\\PROJECTS\\charger\\gits\\sbc\\rg.log"
+# serial_name = "C:\\Users\\MARTIN~1\\AppData\\Local\\Temp\\Stlink.log"
+# buf_name = "C:\\Users\\MARTIN~1\\AppData\\Local\\Temp\\rg.log"
 YSCALE = None
 # YSCALE = (0, 10)
 
-live_filter(1, "/tmp/monitor.log" ,WINDOW_SIZE, buf_name)
+# live_filter(4, serial_name ,WINDOW_SIZE, buf_name)
+# dead_filter(4, serial_name ,WINDOW_SIZE, buf_name)
+singleshotline = r"^(,.+,([\d\.]+|0x[\dabcdef]+),){" + str(4) + "}$"
+CSVRE = re.compile(singleshotline)
 
+print(buf_name)
+FILE_POINTER = open(buf_name, "r", encoding="utf-8")
 while(not os.path.getsize(buf_name) > 0):
-    time.sleep(0.1)
-
-FILE_POINTER = open(buf_name)
+    print(".. nothing to read")
+    time.sleep(1)
 
 indexes = []
 lines = []
 ys = []
 fig, ax = plt.subplots()
 ax.margins(0.05)
-init_csv()
+
+while not init_csvre():
+    print("... waiting for a csv data")
+    time.sleep(1)
 
 anim = animation.FuncAnimation(
     fig, animate_graph, init_func=init_graph, 
@@ -106,8 +174,7 @@ anim = animation.FuncAnimation(
 )
 fig.canvas.manager.full_screen_toggle()
 plt.show()
-
+time.sleep(1)
 
 # time.sleep(1000000)
 # FILE_POINTER.close()
-
