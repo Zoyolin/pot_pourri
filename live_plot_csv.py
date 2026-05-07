@@ -136,6 +136,12 @@ def animate_graph(i):
         ax.set(ylim=YSCALE)
     return lines
 
+def onClick(event):
+    if event.key.lower() == "p":
+        anim.pause()
+    if event.key.lower() == "r":
+        anim.resume()
+
 # cmd line args:
 WINDOW_SIZE = 100000
 # serial_name = "C:\\Users\\MARTIN~1\\Documents\\PROJECTS\\charger\\gits\\sbc\\TermIO.log"
@@ -173,6 +179,8 @@ anim = animation.FuncAnimation(
     blit=False
 )
 fig.canvas.manager.full_screen_toggle()
+fig.canvas.mpl_connect('key_press_event', onClick)
+
 plt.show()
 time.sleep(1)
 
