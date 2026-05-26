@@ -146,19 +146,32 @@ def onClick(event):
 WINDOW_SIZE = 100000
 # serial_name = "C:\\Users\\MARTIN~1\\Documents\\PROJECTS\\charger\\gits\\sbc\\TermIO.log"
 buf_name = "C:\\Users\\MARTIN~1\\Documents\\PROJECTS\\charger\\gits\\sbc\\TermIO.log"
+buf_name = "C:\\Users\\MARTIN~1\\Documents\\PROJECTS\\charger\\gits\\logs\\STLink.log"
 # buf_name = "C:\\Users\\MARTIN~1\\Documents\\PROJECTS\\charger\\gits\\sbc\\rg.log"
 # serial_name = "C:\\Users\\MARTIN~1\\AppData\\Local\\Temp\\Stlink.log"
 # buf_name = "C:\\Users\\MARTIN~1\\AppData\\Local\\Temp\\rg.log"
 YSCALE = None
+NB_CSV_COL = 2
 # YSCALE = (0, 10)
 
-# live_filter(4, serial_name ,WINDOW_SIZE, buf_name)
-# dead_filter(4, serial_name ,WINDOW_SIZE, buf_name)
-singleshotline = r"^(,.+,([\d\.]+|0x[\dabcdef]+),){" + str(4) + "}$"
+# live_filter(NB_CSV_COL, serial_name ,WINDOW_SIZE, buf_name)
+# dead_filter(NB_CSV_COL, serial_name ,WINDOW_SIZE, buf_name)
+singleshotline = r"^(,.+,([\d\.]+|0x[\dabcdef]+),){" + str(NB_CSV_COL) + "}$"
 CSVRE = re.compile(singleshotline)
 
 print(buf_name)
+
 FILE_POINTER = open(buf_name, "r", encoding="utf-8")
+
+# reread existing file
+FILE_POINTER.seek(0)
+try:
+    for line in FILE_POINTER:
+        print(line)
+        break
+except:
+    FILE_POINTER = open(buf_name, "r", encoding="utf-16-le")
+
 while(not os.path.getsize(buf_name) > 0):
     print(".. nothing to read")
     time.sleep(1)
@@ -173,6 +186,11 @@ while not init_csvre():
     print("... waiting for a csv data")
     time.sleep(1)
 
+print("""
+      ✋ p - pauses animation (allows to pan, zoom)
+      👉 r - resumes animation (graph is live again)
+      👇 q - quits program
+      """)
 anim = animation.FuncAnimation(
     fig, animate_graph, init_func=init_graph, 
     interval=10, save_count=WINDOW_SIZE,
